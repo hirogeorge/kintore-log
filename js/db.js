@@ -19,7 +19,7 @@ export async function open(name = 'kintore-log') {
   const req = indexedDB.open(name, 1);
   req.onupgradeneeded = () => {
     for (const s of STORES) req.result.createObjectStore(s, { keyPath: 'id' });
-    const put = (s, rows) => rows.forEach((r) => req.transaction.objectStore(s).put(r));
+    const put = (s, rows) => rows.forEach((r, order) => req.transaction.objectStore(s).put({ ...r, order }));
     put('exercises', seedExercises());
     put('templates', seedTemplates());
     put('settings', [seedSettings()]);
