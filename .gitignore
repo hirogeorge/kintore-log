@@ -1,0 +1,5 @@
+# 書き出した記録(個人データ)は管理しない
+kintore-backup-*.json
+__pycache__/
+.vscode/
+Thumbs.db
