@@ -26,6 +26,12 @@ export function toNum(v, old, { min = 0, max = 999, int = false } = {}) {
   return int ? Math.round(c) : Math.round(c * 100) / 100;
 }
 
+/** 入力途中の値。そのまま使える数値なら返し、空欄や範囲外なら null */
+export function typedNum(v, range) {
+  const n = toNum(v, null, range);
+  return n != null && n === Number(v) ? n : null;
+}
+
 let toastTimer;
 export function toast(msg, ms = 2500) {
   const el = document.getElementById('toast');

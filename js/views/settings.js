@@ -2,7 +2,7 @@
 import { S, save, del, load, newId, exById } from '../store.js';
 import { PARTS, toKey } from '../logic.js';
 import { exportData, importData, validate } from '../db.js';
-import { esc, kg, toNum, toast, dialog, ask, pickExercise } from '../ui.js';
+import { esc, kg, toNum, typedNum, toast, dialog, ask, pickExercise } from '../ui.js';
 import * as timer from '../timer.js';
 
 let root;
@@ -12,6 +12,7 @@ export function enter(el) {
     const b = e.target.closest('[data-a]');
     if (b) actions[b.dataset.a](b.dataset);
   };
+  root.oninput = onTyping;
   root.onchange = onInput;
   render();
 }
@@ -37,6 +38,14 @@ function render() {
           <span class="sub">${e.hidden ? '非表示' : `${e.repMin}〜${e.repMax}回 / +${kg(e.step)}`}</span></button>`).join('')}</details>`).join('')}
       <button class="link" data-a="exercise">+ 種目を作る</button></section>`;
 }
+const range = (f) => ({ int: true, ...(f === 'weeklyGoal' ? { min: 1, max: 7 } : { min: 10, max: 900 }) });
+/** 入力中にアプリを離れても失わないよう、1文字ごとに保存する */
+async function onTyping(e) {
+  const { f } = e.target.dataset;
+  if (!f || e.target.type === 'checkbox') return;
+  const v = typedNum(e.target.value, range(f));
+  if (v != null) await save('settings', { ...S.settings, [f]: v });
+}
 async function onInput(e) {
   if (e.target.id === 'file') { await readFile(e.target); return; }
   const { f } = e.target.dataset;
@@ -44,8 +53,8 @@ async function onInput(e) {
   const s = { ...S.settings };
   if (e.target.type === 'checkbox') s[f] = e.target.checked;
   else {
-    s[f] = toNum(e.target.value, s[f], { int: true, ...(f === 'weeklyGoal' ? { min: 1, max: 7 } : { min: 10, max: 900 }) });
-    e.target.value = s[f];
+    s[f] = toNum(e.target.value, Number(e.target.defaultValue), range(f)); // 空欄なら入力前の値に戻す
+    e.target.value = e.target.defaultValue = s[f];
   }
   await save('settings', s);
 }

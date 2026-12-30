@@ -1,7 +1,7 @@
 // 履歴画面(カレンダーと、記録の修正・削除)
 import { S, save, del, today, exById } from '../store.js';
 import { sortWorkouts, isFinished, volume, addDays, weekStart } from '../logic.js';
-import { esc, kg1, setsText, jpDate, toNum, toast, ask, pickExercise } from '../ui.js';
+import { esc, kg1, setsText, jpDate, toNum, typedNum, toast, ask, pickExercise } from '../ui.js';
 
 let root;
 let month; // "YYYY-MM"
@@ -18,6 +18,7 @@ export function enter(el) {
     const b = e.target.closest('[data-a]');
     if (b) actions[b.dataset.a](b.dataset);
   };
+  root.oninput = onTyping;
   root.onchange = onInput;
   render();
 }
@@ -67,6 +68,12 @@ function renderEdit() {
     <button class="wide" data-a="addItem">+ 種目を追加</button>
     <div class="row" style="margin-top:16px"><button class="grow" data-a="cancel">やめる</button><button class="grow primary" data-a="save">保存</button></div>`;
 }
+function onTyping(e) {
+  const { f, i, s } = e.target.dataset;
+  if (!draft || (f !== 'weight' && f !== 'reps')) return;
+  const v = typedNum(e.target.value, f === 'reps' ? { int: true, min: 1 } : {});
+  if (v != null) draft.items[i].sets[s][f] = v;
+}
 function onInput(e) {
   const { f, i, s } = e.target.dataset;
   if (!draft || !f) return;
@@ -76,8 +83,8 @@ function onInput(e) {
   }
   const set = draft.items[i].sets[s];
   if (f === 'warmup') { set.warmup = e.target.checked; return; }
-  set[f] = toNum(e.target.value, set[f], f === 'reps' ? { int: true, min: 1 } : {});
-  e.target.value = set[f];
+  set[f] = toNum(e.target.value, Number(e.target.defaultValue), f === 'reps' ? { int: true, min: 1 } : {});
+  e.target.value = e.target.defaultValue = set[f];
 }
 
 const actions = {

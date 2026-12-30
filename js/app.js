@@ -11,7 +11,7 @@ const views = { train, history, growth, settings };
 const root = document.getElementById('view');
 
 function show(tab) {
-  root.onclick = root.onchange = root.onsubmit = null;
+  root.onclick = root.oninput = root.onchange = root.onsubmit = null;
   for (const b of document.querySelectorAll('#tabs button')) {
     if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }

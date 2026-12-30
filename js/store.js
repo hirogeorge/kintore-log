@@ -1,4 +1,4 @@
-// 画面で共有するデータ。変更は必ず保存してから反映する
+// 画面で共有するデータ
 import * as db from './db.js';
 import { toKey, exerciseHistory, suggest, fitSets } from './logic.js';
 
@@ -12,10 +12,13 @@ export async function load() {
   S.settings = (await db.getAll('settings')).find((x) => x.id === 'main');
 }
 export async function save(store, row) {
+  // 続けて変更しても前の変更を失わないよう、先に画面側のデータへ反映する
+  if (store === 'settings') S.settings = row;
+  else {
+    const i = S[store].findIndex((r) => r.id === row.id);
+    if (i < 0) S[store].push(row); else S[store][i] = row;
+  }
   await db.put(store, row);
-  if (store === 'settings') { S.settings = row; return; }
-  const i = S[store].findIndex((r) => r.id === row.id);
-  if (i < 0) S[store].push(row); else S[store][i] = row;
 }
 export async function del(store, id) {
   await db.remove(store, id);

@@ -1,7 +1,7 @@
 // トレーニング画面(開始前 / 記録中)
 import { S, save, del, newId, today, exById, active, makeItem } from '../store.js';
 import { exerciseHistory, suggest, checkPR, streak, staleParts, volume, workSets, badges, sortWorkouts, isFinished, daysBetween } from '../logic.js';
-import { esc, kg, kg1, setsText, jpDate, toNum, toast, dialog, ask, pickExercise } from '../ui.js';
+import { esc, kg, kg1, setsText, jpDate, toNum, typedNum, toast, dialog, ask, pickExercise } from '../ui.js';
 import * as timer from '../timer.js';
 
 let root;
@@ -15,6 +15,7 @@ export function enter(el) {
     const b = e.target.closest('[data-a]');
     if (b) actions[b.dataset.a](b.dataset);
   };
+  root.oninput = onTyping;
   root.onchange = onInput;
   render();
 }
@@ -102,13 +103,22 @@ function editor(s, i, j, label, ex) {
 }
 
 /** 値を変更。重量は、まだ終えていない後続セットの同じ重量にも反映する */
-function setValue(w, f, v) {
+function setValue(w, f, v, old = w.items[sel.i].sets[sel.s][f]) {
   const sets = w.items[sel.i].sets;
-  const old = sets[sel.s][f];
   sets[sel.s][f] = v;
   if (f === 'weight' && !sets[sel.s].done && !sets[sel.s].warmup) {
     sets.slice(sel.s + 1).forEach((s) => { if (!s.done && !s.warmup && s.weight === old) s.weight = v; });
   }
+}
+/** 入力中にアプリを離れても失わないよう、1文字ごとに保存する */
+async function onTyping(e) {
+  const { f } = e.target.dataset;
+  const w = active();
+  if (!f || f === 'warmup' || !w || !sel) return;
+  const v = typedNum(e.target.value, { int: f === 'reps' });
+  if (v == null) return;
+  w.items[sel.i].sets[sel.s][f] = v;
+  await save('workouts', w);
 }
 async function onInput(e) {
   const f = e.target.dataset.f;
@@ -119,7 +129,8 @@ async function onInput(e) {
     cur.warmup = e.target.checked;
     render();
   } else {
-    setValue(w, f, toNum(e.target.value, cur[f], { int: f === 'reps' }));
+    const old = Number(e.target.defaultValue); // 入力を始める前の値
+    setValue(w, f, toNum(e.target.value, old, { int: f === 'reps' }), old);
     syncValues(w);
   }
   await save('workouts', w);
@@ -127,7 +138,10 @@ async function onInput(e) {
 // 入力直後のタップを取りこぼさないよう、画面を作り直さずに数字だけ更新する
 function syncValues(w) {
   const cur = w.items[sel.i].sets[sel.s];
-  for (const f of ['weight', 'reps']) root.querySelector(`.editor input[data-f=${f}]`).value = cur[f];
+  for (const f of ['weight', 'reps']) {
+    const el = root.querySelector(`.editor input[data-f=${f}]`);
+    el.value = el.defaultValue = cur[f];
+  }
   for (const el of root.querySelectorAll('[data-row]')) {
     const [i, s] = el.dataset.row.split('-');
     el.textContent = rowText(w.items[i].sets[s]);
