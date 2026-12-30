@@ -26,13 +26,13 @@ function beep() {
   for (let i = 0; i < 3; i++) {
     const o = audio.createOscillator();
     const g = audio.createGain();
-    const t = audio.currentTime + i * 0.3;
+    const t = audio.currentTime + i * 0.9;
     o.frequency.value = i === 2 ? 1175 : 880;
     g.gain.setValueAtTime(0.4, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.66);
     o.connect(g).connect(audio.destination);
     o.start(t);
-    o.stop(t + 0.25);
+    o.stop(t + 0.75);
   }
 }
 
@@ -68,7 +68,7 @@ function update() {
     stop();
     if (ms > -5000) {
       beep();
-      if (S.settings.vibrate) navigator.vibrate?.([300, 150, 300, 150, 300]);
+      if (S.settings.vibrate) navigator.vibrate?.([900, 450, 900, 450, 900]);
     }
     toast('休憩終了。次のセットへ!', 4000);
     return;
