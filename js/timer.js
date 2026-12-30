@@ -7,6 +7,8 @@ let state = null; // { endAt, total }
 let tick = null;
 let audio = null;
 let lock = null;
+let ringing = false; // 終了の音・振動を出したか
+let beeps = []; // 予約した音。途中で止めるために残す
 const el = () => document.getElementById('timer');
 const persist = () => {
   try { state ? localStorage.setItem(KEY, JSON.stringify(state)) : localStorage.removeItem(KEY); } catch { /* 保存できなくても動作は続ける */ }
@@ -33,16 +35,27 @@ function beep() {
     o.connect(g).connect(audio.destination);
     o.start(t);
     o.stop(t + 0.75);
+    beeps.push(o);
   }
+}
+/** 鳴っている(予約済みの)終了の音と振動を止める */
+function silence() {
+  if (!ringing) return;
+  ringing = false;
+  for (const o of beeps) o.stop();
+  beeps = [];
+  navigator.vibrate?.(0);
 }
 
 export function start(sec) {
+  silence(); // 音声の再開より先に止めないと、残った音が鳴ることがある
   // 音はタップ操作の中で準備しないと鳴らせない
   try { audio ??= new AudioContext(); audio.resume(); } catch { audio = null; }
   state = { endAt: Date.now() + sec * 1000, total: sec };
   run();
 }
 export function stop() {
+  silence();
   state = null;
   persist();
   clearInterval(tick);
@@ -67,6 +80,7 @@ function update() {
   if (ms <= 0) {
     stop();
     if (ms > -5000) {
+      ringing = true;
       beep();
       if (S.settings.vibrate) navigator.vibrate?.([900, 450, 900, 450, 900]);
     }

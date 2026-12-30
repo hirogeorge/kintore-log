@@ -1,6 +1,8 @@
 import * as L from '../js/logic.js';
 import * as db from '../js/db.js';
 import { seedExercises, seedTemplates } from '../js/seed.js';
+import { S } from '../js/store.js';
+import * as timer from '../js/timer.js';
 
 const lines = [];
 let failed = 0;
@@ -116,6 +118,47 @@ await test('バックアップ: 壊れたファイルは拒否し、記録は残
 });
 db.close();
 await drop();
+
+// 休憩タイマー: 音と振動を偽物に差し替え、呼ばれた内容を記録する
+const oscs = [];
+let vibes = [];
+window.AudioContext = class {
+  currentTime = 0;
+  resume() {}
+  createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
+  createOscillator() {
+    const o = { frequency: {}, stops: [], connect: (x) => x, start() {}, stop(t) { this.stops.push(t ?? 'now'); } };
+    oscs.push(o);
+    return o;
+  }
+};
+Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { vibes.push(p); return true; } });
+const ring = (settings = { sound: true, vibrate: true }) => {
+  timer.stop();
+  oscs.length = 0;
+  vibes = [];
+  S.settings = settings;
+  timer.start(0); // 0秒なので、すぐに休憩終了になる
+};
+const cut = () => oscs.map((o) => o.stops.includes('now'));
+const PATTERN = [900, 450, 900, 450, 900];
+await test('休憩終了: 音3回と振動が始まり、すぐには取り消されない', () => {
+  ring();
+  eq(cut(), [false, false, false]); eq(vibes, [PATTERN]);
+});
+await test('休憩終了: 次の休憩を始めると音と振動が止まる', () => {
+  ring();
+  timer.start(60);
+  eq(cut(), [true, true, true]); eq(vibes, [PATTERN, 0]);
+});
+await test('休憩終了: タイマーを止めると音と振動が止まる', () => {
+  ring();
+  timer.stop();
+  eq(cut(), [true, true, true]); eq(vibes, [PATTERN, 0]);
+  timer.stop();
+  eq(vibes, [PATTERN, 0]);
+});
+timer.stop();
 
 document.getElementById('out').textContent = lines.join('\n');
 document.getElementById('sum').textContent = failed ? `失敗 ${failed} 件` : `全 ${lines.length} 件成功`;
