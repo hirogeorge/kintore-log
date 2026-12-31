@@ -120,43 +120,48 @@ db.close();
 await drop();
 
 // 休憩タイマー: 音と振動を偽物に差し替え、呼ばれた内容を記録する
-const oscs = [];
+const RealAudio = window.Audio;
+let sounds = [];
+let alarmUrl;
 let vibes = [];
-window.AudioContext = class {
-  currentTime = 0;
-  resume() {}
-  createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
-  createOscillator() {
-    const o = { frequency: {}, stops: [], connect: (x) => x, start() {}, stop(t) { this.stops.push(t ?? 'now'); } };
-    oscs.push(o);
-    return o;
-  }
+window.Audio = class {
+  constructor(src) { alarmUrl = src; }
+  play() { sounds.push('play'); return Promise.resolve(); }
+  pause() { sounds.push('pause'); }
 };
 Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { vibes.push(p); return true; } });
 const ring = (settings = { sound: true, vibrate: true }) => {
   timer.stop();
-  oscs.length = 0;
+  sounds = [];
   vibes = [];
   S.settings = settings;
   timer.start(0); // 0秒なので、すぐに休憩終了になる
 };
-const cut = () => oscs.map((o) => o.stops.includes('now'));
 const PATTERN = [900, 450, 900, 450, 900];
-await test('休憩終了: 音3回と振動が始まり、すぐには取り消されない', () => {
+await test('休憩終了: 音と振動が始まり、すぐには取り消されない', () => {
   ring();
-  eq(cut(), [false, false, false]); eq(vibes, [PATTERN]);
+  eq(sounds, ['play']); eq(vibes, [PATTERN]);
 });
 await test('休憩終了: 次の休憩を始めると音と振動が止まる', () => {
   ring();
   timer.start(60);
-  eq(cut(), [true, true, true]); eq(vibes, [PATTERN, 0]);
+  eq(sounds, ['play', 'pause']); eq(vibes, [PATTERN, 0]);
 });
 await test('休憩終了: タイマーを止めると音と振動が止まる', () => {
   ring();
   timer.stop();
-  eq(cut(), [true, true, true]); eq(vibes, [PATTERN, 0]);
+  eq(sounds, ['play', 'pause']); eq(vibes, [PATTERN, 0]);
   timer.stop();
   eq(vibes, [PATTERN, 0]);
+});
+await test('休憩終了: 設定で音を切ると鳴らない', () => {
+  ring({ sound: false, vibrate: true });
+  eq(sounds, []); eq(vibes, [PATTERN]);
+});
+await test('休憩終了: 音は再生でき、音楽を止めずに小さくする5秒以下の長さ', async () => {
+  const a = new RealAudio(alarmUrl);
+  await new Promise((ok, ng) => { a.onloadedmetadata = ok; a.onerror = () => ng(new Error('読み込めない')); });
+  eq(Math.round(a.duration * 10) / 10, 2.7);
 });
 timer.stop();
 

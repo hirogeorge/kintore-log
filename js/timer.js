@@ -5,10 +5,9 @@ import { toast } from './ui.js';
 const KEY = 'kintore-timer';
 let state = null; // { endAt, total }
 let tick = null;
-let audio = null;
+let audio = null; // 終了の音
 let lock = null;
 let ringing = false; // 終了の音・振動を出したか
-let beeps = []; // 予約した音。途中で止めるために残す
 const el = () => document.getElementById('timer');
 const persist = () => {
   try { state ? localStorage.setItem(KEY, JSON.stringify(state)) : localStorage.removeItem(KEY); } catch { /* 保存できなくても動作は続ける */ }
@@ -23,34 +22,46 @@ async function wake() {
     l.addEventListener('release', () => { if (lock === l) lock = null; });
   } catch { /* 省電力モードなどでは取得できない */ }
 }
+/**
+ * 終了の音(WAV)を作る。Web Audio で直接鳴らすと、Android は他のアプリの音楽を下げてくれない。
+ * audio 要素で5秒以下の音を鳴らすと、その間だけ音楽が小さくなる。5秒を超えると音楽が止まるので、長くしないこと
+ */
+function makeAlarm() {
+  const rate = 22050;
+  const n = Math.round(rate * 2.7);
+  const v = new DataView(new ArrayBuffer(44 + n * 2));
+  const str = (at, s) => { for (let i = 0; i < s.length; i++) v.setUint8(at + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); // PCM、モノラル
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const beat = Math.floor(i / rate / 0.9);
+    const t = i / rate - beat * 0.9;
+    const w = 2 * Math.PI * (beat === 2 ? 1175 : 880) * t;
+    const env = Math.max(0, Math.min(1, t / 0.01, (0.75 - t) / 0.1)); // 0.75秒間、同じ大きさで鳴らす
+    // 倍音を重ねて、音楽に埋もれにくくする
+    const x = (Math.sin(w) + Math.sin(3 * w) / 2 + Math.sin(5 * w) / 4) / 1.75;
+    v.setInt16(44 + i * 2, Math.round(x * env * 32000), true);
+  }
+  return new Audio(URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' })));
+}
 function beep() {
   if (!audio || !S.settings.sound) return;
-  for (let i = 0; i < 3; i++) {
-    const o = audio.createOscillator();
-    const g = audio.createGain();
-    const t = audio.currentTime + i * 0.9;
-    o.frequency.value = i === 2 ? 1175 : 880;
-    g.gain.setValueAtTime(0.4, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.66);
-    o.connect(g).connect(audio.destination);
-    o.start(t);
-    o.stop(t + 0.75);
-    beeps.push(o);
-  }
+  audio.currentTime = 0;
+  audio.play()?.catch(() => { /* 途中で止めたときや、再生が許可されないとき */ });
 }
 /** 鳴っている(予約済みの)終了の音と振動を止める */
 function silence() {
   if (!ringing) return;
   ringing = false;
-  for (const o of beeps) o.stop();
-  beeps = [];
+  audio?.pause();
   navigator.vibrate?.(0);
 }
 
 export function start(sec) {
-  silence(); // 音声の再開より先に止めないと、残った音が鳴ることがある
-  // 音はタップ操作の中で準備しないと鳴らせない
-  try { audio ??= new AudioContext(); audio.resume(); } catch { audio = null; }
+  silence();
+  try { audio ??= makeAlarm(); } catch { audio = null; } // 音が使えなくても、タイマーは動かす
   state = { endAt: Date.now() + sec * 1000, total: sec };
   run();
 }
