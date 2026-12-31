@@ -1,5 +1,5 @@
 // オフライン対応。アプリのファイルを変更したら、必ず VERSION を上げること。js/version.js も同じ数字にする
-const VERSION = 6;
+const VERSION = 7;
 const PREFIX = 'kintore-app-';
 const CACHE = `${PREFIX}${VERSION}`;
 const FILES = [

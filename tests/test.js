@@ -42,6 +42,12 @@ await test('履歴はウォームアップ・未完了・進行中を除く', ()
   ], 'bench');
   eq(h.map((x) => x.sets.map((s) => s.weight)), [[55], [60]]);
 });
+await test('履歴の表示: 同じ名前をまとめ、最初に行った順に並べる', () => {
+  const w = ['背中', '肩', '背中'].map((name, i) => wo('2026-12-28', [set(i + 1, 1)], 'bench', { name }));
+  const ids = w.map((x) => x.id);
+  eq(L.groupByName(w).map((g) => [g.name, g.workouts.map((x) => x.id)]), [['背中', [ids[0], ids[2]]], ['肩', [ids[1]]]]);
+  eq(w.map((x) => x.id), ids); eq(L.groupByName([]), []);
+});
 await test('自己ベスト: 初回は通知しない', () => eq(L.checkPR([], [], set(60, 10)), { weight: false, e1rm: false }));
 await test('自己ベスト: 重量と推定1RMを別々に判定', () => {
   const h = hist([set(60, 10)]);

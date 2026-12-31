@@ -1,6 +1,6 @@
 // 履歴画面(カレンダーと、記録の修正・削除)
 import { S, save, del, today, exById } from '../store.js';
-import { sortWorkouts, isFinished, volume, addDays, weekStart } from '../logic.js';
+import { sortWorkouts, groupByName, isFinished, volume, addDays, weekStart } from '../logic.js';
 import { esc, kg1, setsText, jpDate, toNum, typedNum, toast, ask, pickExercise } from '../ui.js';
 
 let root;
@@ -24,6 +24,17 @@ export function enter(el) {
 }
 const render = () => (draft ? renderEdit() : renderCalendar());
 
+/** 1回分の記録。修正と削除は、まとめて表示しているときも1回ごとに行う */
+const session = (w, no) => `<div class="session">${no ? `<h4>${no}回目</h4>` : ''}
+    ${w.items.map((i) => {
+      const work = i.sets.filter((s) => !s.warmup);
+      const warm = i.sets.filter((s) => s.warmup);
+      return `<p><b>${esc(exById(i.exerciseId).name)}</b><br><span class="num">${work.length ? setsText(work) : ''}</span>
+        ${warm.length ? `<span class="sub num">(W-up ${setsText(warm)})</span>` : ''}</p>`;
+    }).join('')}
+    <div class="between"><button class="link" data-a="edit" data-id="${esc(w.id)}">修正</button>
+    <button class="link danger" data-a="remove" data-id="${esc(w.id)}">削除</button></div></div>`;
+
 function renderCalendar() {
   const [y, m] = month.split('-').map(Number);
   const list = sortWorkouts(S.workouts.filter(isFinished));
@@ -38,16 +49,9 @@ function renderCalendar() {
       cells += `<button class="${cls}" data-a="day" data-d="${d}" aria-label="${jpDate(d)}${has.has(d) ? ' 記録あり' : ''}">${Number(d.slice(8))}</button>`;
     }
   } while (d.startsWith(month));
-  const detail = list.filter((w) => w.date === day).map((w) => `<section class="card">
-    <div class="between"><h3>${esc(w.name)}</h3><span class="sub">総重量 ${kg1(volume(w))}</span></div>
-    ${w.items.map((i) => {
-      const work = i.sets.filter((s) => !s.warmup);
-      const warm = i.sets.filter((s) => s.warmup);
-      return `<p><b>${esc(exById(i.exerciseId).name)}</b><br><span class="num">${work.length ? setsText(work) : ''}</span>
-        ${warm.length ? `<span class="sub num">(W-up ${setsText(warm)})</span>` : ''}</p>`;
-    }).join('')}
-    <div class="between"><button class="link" data-a="edit" data-id="${esc(w.id)}">修正</button>
-    <button class="link danger" data-a="remove" data-id="${esc(w.id)}">削除</button></div></section>`).join('');
+  const detail = groupByName(list.filter((w) => w.date === day)).map(({ name, workouts }) => `<section class="card">
+    <div class="between"><h3>${esc(name)}</h3><span class="sub">総重量 ${kg1(workouts.reduce((a, w) => a + volume(w), 0))}</span></div>
+    ${workouts.map((w, i) => session(w, workouts.length > 1 ? i + 1 : 0)).join('')}</section>`).join('');
   root.innerHTML = `<h1>履歴</h1>
     <section class="card"><div class="between"><button data-a="move" data-n="-1" aria-label="前の月">‹</button>
       <b>${y}年${m}月 <span class="sub">${count}日</span></b><button data-a="move" data-n="1" aria-label="次の月">›</button></div>

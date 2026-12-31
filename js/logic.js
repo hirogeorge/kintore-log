@@ -33,6 +33,16 @@ export function sortWorkouts(workouts) {
   return [...workouts].sort((a, b) => a.date.localeCompare(b.date) || a.startedAt - b.startedAt);
 }
 
+/** 同じ名前のトレーニングをまとめる。並びは、その名前が最初に出てきた順 */
+export function groupByName(workouts) {
+  const map = new Map();
+  for (const w of workouts) {
+    if (!map.has(w.name)) map.set(w.name, []);
+    map.get(w.name).push(w);
+  }
+  return [...map].map(([name, rows]) => ({ name, workouts: rows }));
+}
+
 /** 種目の履歴(古い順)。終了済みで、対象セットがあるトレーニングだけを返す */
 export function exerciseHistory(workouts, exerciseId) {
   return sortWorkouts(workouts.filter(isFinished))
