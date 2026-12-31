@@ -61,7 +61,6 @@ function silence() {
 
 export function start(sec) {
   silence();
-  try { audio ??= makeAlarm(); } catch { audio = null; } // 音が使えなくても、タイマーは動かす
   state = { endAt: Date.now() + sec * 1000, total: sec };
   run();
 }
@@ -75,6 +74,7 @@ export function stop() {
   el().hidden = true;
 }
 function run() {
+  try { audio ??= makeAlarm(); } catch { audio = null; } // 音が使えなくても、タイマーは動かす
   persist();
   el().innerHTML = `<div class="bar"></div><div class="in">
     <div class="left num" role="timer"><small>休憩</small><span></span></div>

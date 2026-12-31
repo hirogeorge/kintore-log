@@ -4,6 +4,7 @@ import { PARTS, toKey } from '../logic.js';
 import { exportData, importData, validate } from '../db.js';
 import { esc, kg, toNum, typedNum, toast, dialog, ask, pickExercise } from '../ui.js';
 import * as timer from '../timer.js';
+import { VERSION } from '../version.js';
 
 let root;
 export function enter(el) {
@@ -18,7 +19,7 @@ export function enter(el) {
 }
 function render() {
   const s = S.settings;
-  root.innerHTML = `<h1>設定</h1>
+  root.innerHTML = `<div class="between"><h1>設定</h1><span class="sub num">Ver. ${VERSION}</span></div>
     <section class="card"><h3>記録</h3>
       <label class="field"><span>休憩時間(秒)</span><input type="number" inputmode="numeric" data-f="restSec" value="${s.restSec}"></label>
       <label class="field"><span>週の目標日数(1〜7)</span><input type="number" inputmode="numeric" data-f="weeklyGoal" value="${s.weeklyGoal}"></label>

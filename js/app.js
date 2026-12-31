@@ -2,6 +2,7 @@ import * as db from './db.js';
 import { load } from './store.js';
 import { esc, toast } from './ui.js';
 import * as timer from './timer.js';
+import * as update from './update.js';
 import * as train from './views/train.js';
 import * as history from './views/history.js';
 import * as growth from './views/growth.js';
@@ -24,6 +25,7 @@ addEventListener('unhandledrejection', (e) => {
   toast(`エラー: ${e.reason?.message || e.reason}`, 6000);
 });
 
+update.init(); // 記録を開けないときも、直した版に更新できるよう先に始める
 try {
   await db.open();
   await load();
@@ -38,4 +40,3 @@ try {
   console.error(e);
   root.innerHTML = `<h1>記録を開けませんでした</h1><p>${esc(e.message)}</p><p>アプリを閉じて、開き直してください。</p>`;
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);

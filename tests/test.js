@@ -3,6 +3,7 @@ import * as db from '../js/db.js';
 import { seedExercises, seedTemplates } from '../js/seed.js';
 import { S } from '../js/store.js';
 import * as timer from '../js/timer.js';
+import { VERSION } from '../js/version.js';
 
 const lines = [];
 let failed = 0;
@@ -20,6 +21,11 @@ const wo = (date, sets, exerciseId = 'bench', o = {}) =>
 const ex = { repMin: 8, repMax: 12, step: 2.5 };
 const hist = (...rows) => rows.map((sets) => ({ date: '2026-01-01', sets }));
 
+await test('版の番号: sw.js と version.js が同じで、更新用のファイルもオフライン対応の一覧にある', async () => {
+  const sw = await (await fetch('../sw.js', { cache: 'no-store' })).text();
+  eq(Number(sw.match(/VERSION = (\d+)/)[1]), VERSION);
+  for (const f of ['js/update.js', 'js/version.js']) eq(sw.includes(`'${f}'`), true);
+});
 await test('推定1RM', () => {
   eq(L.e1rm(100, 1), 100); eq(L.e1rm(60, 10), 80);
   eq(L.e1rm(60, 13), null); eq(L.e1rm(0, 5), null); eq(L.e1rm(60, 0), null);
