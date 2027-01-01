@@ -1,11 +1,11 @@
 // オフライン対応。アプリのファイルを変更したら、必ず VERSION を上げること。js/version.js も同じ数字にする
-const VERSION = 7;
+const VERSION = 8;
 const PREFIX = 'kintore-app-';
 const CACHE = `${PREFIX}${VERSION}`;
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/app.js', 'js/chart.js', 'js/db.js', 'js/logic.js', 'js/seed.js', 'js/store.js', 'js/timer.js', 'js/ui.js',
-  'js/update.js', 'js/version.js',
+  'js/update.js', 'js/version.js', 'js/platform.js',
   'js/views/train.js', 'js/views/history.js', 'js/views/growth.js', 'js/views/settings.js',
 ];
 self.addEventListener('install', (e) => {

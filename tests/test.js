@@ -4,6 +4,7 @@ import { seedExercises, seedTemplates } from '../js/seed.js';
 import { S } from '../js/store.js';
 import * as timer from '../js/timer.js';
 import { VERSION } from '../js/version.js';
+import { detectIOS } from '../js/platform.js';
 
 const lines = [];
 let failed = 0;
@@ -24,7 +25,15 @@ const hist = (...rows) => rows.map((sets) => ({ date: '2026-01-01', sets }));
 await test('版の番号: sw.js と version.js が同じで、更新用のファイルもオフライン対応の一覧にある', async () => {
   const sw = await (await fetch('../sw.js', { cache: 'no-store' })).text();
   eq(Number(sw.match(/VERSION = (\d+)/)[1]), VERSION);
-  for (const f of ['js/update.js', 'js/version.js']) eq(sw.includes(`'${f}'`), true);
+  for (const f of ['js/update.js', 'js/version.js', 'js/platform.js']) eq(sw.includes(`'${f}'`), true);
+});
+await test('機種の判定: iPhone と iPad だけを見分ける', () => {
+  const ios = (userAgent, maxTouchPoints) => detectIOS({ userAgent, maxTouchPoints });
+  eq(ios('Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)', 5), true);
+  eq(ios('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5), true); // iPad
+  eq(ios('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0), false); // Mac
+  eq(ios('Mozilla/5.0 (Linux; Android 16; Pixel 8)', 5), false);
+  eq(ios('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 10), false);
 });
 await test('推定1RM', () => {
   eq(L.e1rm(100, 1), 100); eq(L.e1rm(60, 10), 80);

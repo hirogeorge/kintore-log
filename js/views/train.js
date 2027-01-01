@@ -3,6 +3,7 @@ import { S, save, del, newId, today, exById, active, makeItem } from '../store.j
 import { exerciseHistory, suggest, checkPR, streak, staleParts, volume, workSets, badges, sortWorkouts, isFinished, daysBetween } from '../logic.js';
 import { esc, kg, kg1, setsText, jpDate, toNum, typedNum, toast, dialog, ask, pickExercise } from '../ui.js';
 import * as timer from '../timer.js';
+import { inIOSBrowser } from '../platform.js';
 
 let root;
 let starting = false; // 二重タップで2件作らないため
@@ -37,6 +38,7 @@ function renderIdle() {
       ${last ? `<span class="sub">前回: ${d === 0 ? '今日' : `${d}日前`}</span>` : ''}</button>`;
   }).join('');
   root.innerHTML = `<h1>トレーニング</h1>
+    ${inIOSBrowser ? '<p class="note">📲 記録を始める前に、Safari の共有ボタンから「ホーム画面に追加」をして、ホーム画面のアイコンから開いてください。ここで付けた記録は、追加したアプリには引き継がれません。</p>' : ''}
     <div class="tiles">
       <div class="tile"><small>今週</small><b class="num">${st.thisWeek} / ${S.settings.weeklyGoal}日</b><small>${st.thisWeek >= S.settings.weeklyGoal ? '目標達成!' : `あと${S.settings.weeklyGoal - st.thisWeek}日で達成`}</small></div>
       <div class="tile"><small>連続達成</small><b class="num">${st.current}週</b><small>最長 ${st.best}週</small></div>

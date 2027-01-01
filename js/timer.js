@@ -1,11 +1,16 @@
 // 休憩タイマー。残り時間は終了時刻から計算するので、アプリを離れてもずれない
 import { S } from './store.js';
 import { toast } from './ui.js';
+import { isIOS } from './platform.js';
 
 const KEY = 'kintore-timer';
 let state = null; // { endAt, total }
 let tick = null;
 let audio = null; // 終了の音
+// iPhone 用の終了の音。iPhone は、タップした瞬間でないと audio 要素の音を鳴らせず、鳴らすと音楽も止まるため、Web Audio を使う
+let ctx = null;
+let buffer = null;
+let source = null;
 let lock = null;
 let ringing = false; // 終了の音・振動を出したか
 const el = () => document.getElementById('timer');
@@ -26,7 +31,7 @@ async function wake() {
  * 終了の音(WAV)を作る。Web Audio で直接鳴らすと、Android は他のアプリの音楽を下げてくれない。
  * audio 要素で5秒以下の音を鳴らすと、その間だけ音楽が小さくなる。5秒を超えると音楽が止まるので、長くしないこと
  */
-function makeAlarm() {
+function makeWav() {
   const rate = 22050;
   const n = Math.round(rate * 2.7);
   const v = new DataView(new ArrayBuffer(44 + n * 2));
@@ -44,10 +49,31 @@ function makeAlarm() {
     const x = (Math.sin(w) + Math.sin(3 * w) / 2 + Math.sin(5 * w) / 4) / 1.75;
     v.setInt16(44 + i * 2, Math.round(x * env * 32000), true);
   }
-  return new Audio(URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' })));
+  return v.buffer;
+}
+const makeAlarm = () => new Audio(URL.createObjectURL(new Blob([makeWav()], { type: 'audio/wav' })));
+/** 終了の音を用意する。iPhone ではタップした瞬間に呼ばないと、あとで音が鳴らない */
+function prepare() {
+  try {
+    if (!isIOS) { audio ??= makeAlarm(); return; }
+    if (!ctx) {
+      ctx = new AudioContext();
+      ctx.decodeAudioData(makeWav()).then((b) => { buffer = b; }).catch(console.error);
+    }
+    if (ctx.state !== 'running') ctx.resume().catch(() => { /* タップの前や、電話中など */ });
+  } catch (e) { console.error(e); } // 音が使えなくても、タイマーは動かす
 }
 function beep() {
-  if (!audio || !S.settings.sound) return;
+  if (!S.settings.sound) return;
+  if (isIOS) {
+    if (!buffer || ctx.state !== 'running') return; // 止まっているときに予約すると、次のタップで遅れて鳴ってしまう
+    source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start();
+    return;
+  }
+  if (!audio) return;
   audio.currentTime = 0;
   audio.play()?.catch(() => { /* 途中で止めたときや、再生が許可されないとき */ });
 }
@@ -56,6 +82,8 @@ function silence() {
   if (!ringing) return;
   ringing = false;
   audio?.pause();
+  source?.stop();
+  source = null;
   navigator.vibrate?.(0);
 }
 
@@ -74,7 +102,7 @@ export function stop() {
   el().hidden = true;
 }
 function run() {
-  try { audio ??= makeAlarm(); } catch { audio = null; } // 音が使えなくても、タイマーは動かす
+  prepare();
   persist();
   el().innerHTML = `<div class="bar"></div><div class="in">
     <div class="left num" role="timer"><small>休憩</small><span></span></div>
@@ -113,6 +141,8 @@ export function init() {
     if (state.endAt <= Date.now()) stop(); else update();
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { update(); wake(); } });
+  // アプリを開き直したり、別のアプリから戻ったりすると音が止まっているので、次のタップで使えるようにする
+  if (isIOS) document.addEventListener('click', () => { if (state) prepare(); });
   try { state = JSON.parse(localStorage.getItem(KEY)); } catch { state = null; }
   if (state && state.endAt > Date.now()) run(); else stop();
 }

@@ -5,6 +5,7 @@ import { exportData, importData, validate } from '../db.js';
 import { esc, kg, toNum, typedNum, toast, dialog, ask, pickExercise } from '../ui.js';
 import * as timer from '../timer.js';
 import { VERSION } from '../version.js';
+import { isIOS } from '../platform.js';
 
 let root;
 export function enter(el) {
@@ -24,9 +25,10 @@ function render() {
       <label class="field"><span>休憩時間(秒)</span><input type="number" inputmode="numeric" data-f="restSec" value="${s.restSec}"></label>
       <label class="field"><span>週の目標日数(1〜7)</span><input type="number" inputmode="numeric" data-f="weeklyGoal" value="${s.weeklyGoal}"></label>
       <label class="check"><input type="checkbox" data-f="sound" ${s.sound ? 'checked' : ''}>休憩終了時に音を鳴らす</label>
-      <label class="check"><input type="checkbox" data-f="vibrate" ${s.vibrate ? 'checked' : ''}>休憩終了時に振動させる</label></section>
+      ${isIOS ? '<p class="sub">iPhone では振動は使えません。消音モードのときは、音も鳴らないことがあります。</p>'
+    : `<label class="check"><input type="checkbox" data-f="vibrate" ${s.vibrate ? 'checked' : ''}>休憩終了時に振動させる</label>`}</section>
     <section class="card"><h3>バックアップ</h3>
-      <p class="sub">記録はこのスマホの中だけにあります。機種変更や故障に備えて、書き出したファイルを Google ドライブなどに保存してください。</p>
+      <p class="sub">記録はこのスマホの中だけにあります。機種変更や故障に備えて、書き出したファイルを ${isIOS ? 'iCloud Drive' : 'Google ドライブ'} などに保存してください。</p>
       <p class="sub">最後の書き出し: ${s.lastBackupAt ? toKey(new Date(s.lastBackupAt)).replaceAll('-', '/') : 'まだありません'}</p>
       <div class="row"><button class="grow primary" data-a="exportFile">書き出す</button><button class="grow" data-a="importFile">読み込む</button></div>
       <input type="file" id="file" accept=".json,application/json" hidden></section>
@@ -83,15 +85,25 @@ async function readFile(input) {
 const actions = {
   async exportFile() {
     const data = await exportData();
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `kintore-backup-${toKey(new Date())}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const file = new File([JSON.stringify(data)], `kintore-backup-${toKey(new Date())}.json`, { type: 'application/json' });
+    // iPhone のホーム画面のアプリではダウンロードできないことがあるので、共有メニューから保存してもらう
+    const share = isIOS && navigator.canShare?.({ files: [file] });
+    if (share) {
+      try { await navigator.share({ files: [file] }); } catch (e) {
+        if (e.name !== 'AbortError') throw e;
+        return; // 共有メニューを閉じただけなら、書き出したことにしない
+      }
+    } else {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
     await save('settings', { ...S.settings, lastBackupAt: Date.now() });
     render();
-    toast('「ダウンロード」フォルダに書き出しました', 4000);
+    toast(share ? '書き出しました' : '「ダウンロード」フォルダに書き出しました', 4000);
   },
   importFile() { root.querySelector('#file').click(); },
 
